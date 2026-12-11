@@ -90,3 +90,13 @@ Every push to `main` runs `.github/workflows/ci-cd.yml`:
 
 ## Secrets
 No passwords or tokens are stored in this repository. The Grafana admin password is read from the `GRAFANA_ADMIN_PASSWORD` environment variable, and the registry login uses the built-in `GITHUB_TOKEN` secret.
+
+## Troubleshooting
+If Grafana shows "Dashboard not found" or Loki has no logs, the configuration folders may not be readable by the non-root users inside the containers. Fix it with:
+```bash
+chmod -R a+rX monitoring logging
+docker compose restart
+```
+
+## Evidence
+Screenshots of the running system (pipeline, Prometheus, Grafana, Loki) are in `docs/screenshots/`.
