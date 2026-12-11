@@ -1,0 +1,21 @@
+# Prometheus configuration
+global:
+  scrape_interval: 5s          # how often Prometheus collects metrics
+  evaluation_interval: 5s      # how often alert rules are checked
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  # Scrape the StudyLog API. "studylog-api" is the service name in docker-compose.yml.
+  - job_name: "studylog-api"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["studylog-api:8000"]
+        labels:
+          student: "Abdullah Alerksousi 20222022033"
+
+  # Prometheus also monitors itself
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]

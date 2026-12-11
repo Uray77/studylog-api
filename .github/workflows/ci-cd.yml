@@ -1,0 +1,80 @@
+# CI/CD pipeline: build -> test -> package (Docker image pushed to GitHub Container Registry)
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:            # allows starting the pipeline manually from the Actions tab
+
+permissions:
+  contents: read
+  packages: write               # needed to push the image to ghcr.io
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Check that the code compiles
+        run: python -m py_compile app/app.py
+
+  test:
+    name: Test
+    needs: build                # runs only if Build succeeded
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run automated tests
+        run: pytest -v
+
+  package:
+    name: Package (Docker image)
+    needs: test                 # runs only if Test succeeded
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the Docker image
+        run: docker build -t studylog-api:${{ github.sha }} .
+
+      - name: Smoke test the image (call /health)
+        run: |
+          docker run -d --name smoke -p 8000:8000 studylog-api:${{ github.sha }}
+          for i in $(seq 1 15); do
+            curl -sf http://localhost:8000/health && exit 0
+            sleep 2
+          done
+          docker logs smoke
+          exit 1
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}    # secret provided by GitHub, never committed
+
+      - name: Image name in lowercase (required by ghcr.io)
+        if: github.event_name != 'pull_request'
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
+      - name: Push the image
+        if: github.event_name != 'pull_request'
+        run: |
+          docker tag studylog-api:${{ github.sha }} $IMAGE:latest
+          docker tag studylog-api:${{ github.sha }} $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
+          docker push $IMAGE:${{ github.sha }}

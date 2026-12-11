@@ -1,0 +1,26 @@
+# Promtail reads the application's log file and sends each line to Loki
+server:
+  http_listen_port: 9080
+
+positions:
+  filename: /tmp/positions.yaml      # remembers how far each file has been read
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: studylog-api
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: studylog-api
+          student_id: "20222022033"
+          __path__: /var/log/app/*.log
+    pipeline_stages:
+      # Each line is JSON: read the "level" field ...
+      - json:
+          expressions:
+            level: level
+      # ... and turn it into a Loki label so we can filter with {level="error"}
+      - labels:
+          level:

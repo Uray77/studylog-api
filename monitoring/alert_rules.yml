@@ -1,0 +1,22 @@
+groups:
+  - name: studylog-api-alerts
+    rules:
+      # Fires when more than 10% of requests in the last minute returned a 5xx error
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="studylog-api", status=~"5.."}[1m]))
+            / sum(rate(http_requests_total{job="studylog-api"}[1m])) > 0.10
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "StudyLog API error rate is above 10%"
+
+      # Fires when Prometheus cannot reach the application
+      - alert: StudyLogApiDown
+        expr: up{job="studylog-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "StudyLog API is not responding to Prometheus"
